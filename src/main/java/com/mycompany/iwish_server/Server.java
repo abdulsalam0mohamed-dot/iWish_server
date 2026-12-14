@@ -2,6 +2,7 @@ package com.mycompany.iwish_server;
 
 import com.mycompany.iwish_server.models.*;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.sql.*;
@@ -37,7 +38,7 @@ public class Server {
     }
 
     public void startServer() {
-        try (ServerSocket serverSocket = new ServerSocket(PORT)) {
+        try (ServerSocket serverSocket = new ServerSocket(PORT, 50, InetAddress.getByName("192.168.1.22"))) {
             System.out.println("Server started on port " + PORT);
 
             while (true) {
@@ -69,6 +70,7 @@ public class Server {
             case "SIGNUP": return handleSignup(parts);
             case "LOGIN": return handleLogin(parts);
             case "LOGOUT": return handleLogout(parts, handler);
+            case "GET_USER_DATA": return handleGetUserData(parts);
             case "ADD_WISH_ITEM": return handleAddWishItem(parts);
             case "REMOVE_WISH_ITEM": return handleRemoveWishItem(parts);
             case "SEND_REQUEST": return handleSendRequest(parts);
@@ -101,6 +103,30 @@ public class Server {
             e.printStackTrace();
             return "LOGOUT_FAILED|Error processing logout";
         }
+    }
+
+    private String handleGetUserData(String[] parts) {
+        int userId = Integer.parseInt(parts[1]);
+        String sql = "SELECT ID, USERNAME, EMAIL, NAME, BIRTHDAY, AVATARPATH FROM USERS WHERE ID = ?";
+        
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ResultSet rs = ps.executeQuery();
+            
+            if (rs.next()) {
+                return "USER_DATA_SUCCESS|" +
+                       rs.getInt("ID") + "|" +
+                       rs.getString("USERNAME") + "|" +
+                       rs.getString("EMAIL") + "|" +
+                       rs.getString("NAME") + "|" +
+                       rs.getString("BIRTHDAY") + "|" +
+                       rs.getString("AVATARPATH");
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "USER_DATA_ERROR|Database error";
+        }
+        return "USER_DATA_ERROR|User not found";
     }
 
     private String handleCreateGroup(String[] parts) {
@@ -289,7 +315,7 @@ public class Server {
         } catch (SQLException e) {
             e.printStackTrace();
         }
-        return "LOGIN_ERROR|Invalid credentials";
+        return "LOGIN_FAILED|Invalid credentials";
     }
 
     private String handleSendRequest(String[] parts) {
