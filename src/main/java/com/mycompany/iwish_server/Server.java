@@ -83,6 +83,8 @@ public class Server {
             case "SEND_CHAT": return handleSendChat(parts);
             case "CREATE_GROUP": return handleCreateGroup(parts);
             case "SEND_GROUP_CHAT": return handleSendGroupChat(parts);
+            case "CREATE_GIFT_GROUP": return handleCreateGiftGroup(parts);
+            case "GET_MY_GROUPS": return handleGetMyGroups(parts);
             default: return "ERROR|Unknown command";
         }
     }
@@ -153,6 +155,7 @@ public class Server {
 
         List<Integer> members = activeGroups.get(groupId);
         if (members == null) return "ERROR|Group not found";
+        if (!members.contains(senderId)) return "ERROR|You are not in this group";
 
         String chatMessage = "NEW_GROUP_CHAT|" + groupId + "|" + senderId + "|" + message;
         
@@ -642,5 +645,99 @@ public class Server {
             e.printStackTrace();
             return "USER_WISHLIST_ERROR|Database error";
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Secret gift groups (group chat per gift, the gift owner can't enter)
+    // ------------------------------------------------------------------
+
+    /** Extra info about a gift group. Its members are also kept in activeGroups for SEND_GROUP_CHAT. */
+    private static class GiftGroup {
+        int id, ownerId, creatorId;
+        String ownerName, giftName, groupName;
+        List<Integer> members = new ArrayList<>();
+        List<String> memberNames = new ArrayList<>();
+
+        /** id~ownerId~ownerName~giftName~groupName~creatorId~memberId:name,memberId:name */
+        String encode() {
+            StringBuilder m = new StringBuilder();
+            for (int i = 0; i < members.size(); i++) {
+                if (i > 0) m.append(",");
+                m.append(members.get(i)).append(":").append(memberNames.get(i));
+            }
+            return id + "~" + ownerId + "~" + ownerName + "~" + giftName + "~" + groupName + "~" + creatorId + "~" + m;
+        }
+    }
+
+    public static ConcurrentHashMap<Integer, GiftGroup> giftGroups = new ConcurrentHashMap<>();
+
+    private static synchronized int newGroupId() {
+        return nextGroupId++;
+    }
+
+    /** Names go inside lists, so remove the list separators from them. */
+    private static String safeName(String s) {
+        return s == null ? "" : s.replace(";", ",").replace("~", "-").replace(":", " ").replace(",", " ");
+    }
+
+    /** CREATE_GIFT_GROUP|creatorId|ownerId|giftName|groupName|id1,id2,... */
+    private String handleCreateGiftGroup(String[] parts) {
+        if (parts.length < 6) return "GROUP_ERROR|Choose at least one friend";
+        try {
+            int creatorId = Integer.parseInt(parts[1]);
+            int ownerId = Integer.parseInt(parts[2]);
+            String giftName = parts[3];
+            String groupName = parts[4];
+
+            if (creatorId == ownerId) return "GROUP_ERROR|You can't make a secret group for your own gift";
+
+            GiftGroup g = new GiftGroup();
+            g.ownerId = ownerId;
+            g.creatorId = creatorId;
+            g.ownerName = safeName(getSenderName(ownerId));
+            g.giftName = safeName(giftName);
+            g.groupName = safeName(groupName);
+            g.members.add(creatorId);
+            for (String id : parts[5].split(",")) {
+                if (id.trim().isEmpty()) continue;
+                int memberId = Integer.parseInt(id.trim());
+                if (memberId == ownerId) return "GROUP_ERROR|The gift owner can't join this group";
+                if (!g.members.contains(memberId)) g.members.add(memberId);
+            }
+            if (g.members.size() < 2) return "GROUP_ERROR|Choose at least one friend";
+            for (int memberId : g.members) {
+                g.memberNames.add(safeName(getSenderName(memberId)));
+            }
+
+            g.id = newGroupId();
+            giftGroups.put(g.id, g);
+            activeGroups.put(g.id, g.members);
+
+            // tell the other members (who are online) that they were added
+            String invite = "GROUP_INVITE|" + g.encode();
+            for (int memberId : g.members) {
+                if (memberId == creatorId) continue;
+                ClientHandler h = activeClients.get(memberId);
+                if (h != null) h.sendMessage(invite);
+            }
+
+            if (controller != null) controller.addLog("Gift group " + g.id + " created for " + g.ownerName + "'s " + g.giftName);
+            return "GROUP_CREATED|" + g.id;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "GROUP_ERROR|Bad request";
+        }
+    }
+
+    /** GET_MY_GROUPS|userId -> MY_GROUPS_SUCCESS|group;group;... (see GiftGroup.encode) */
+    private String handleGetMyGroups(String[] parts) {
+        int userId = Integer.parseInt(parts[1]);
+        StringBuilder result = new StringBuilder("MY_GROUPS_SUCCESS|");
+        for (GiftGroup g : giftGroups.values()) {
+            if (g.members.contains(userId)) {
+                result.append(g.encode()).append(";");
+            }
+        }
+        return result.toString();
     }
 }
