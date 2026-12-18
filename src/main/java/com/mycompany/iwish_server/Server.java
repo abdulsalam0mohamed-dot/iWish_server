@@ -90,6 +90,10 @@ public class Server {
             case "GET_MY_GROUPS": return chatHandler.getMyGroups(parts);
             case "SEND_GROUP_CHAT": return chatHandler.sendGroupChat(parts);
             case "GET_GROUP_HISTORY": return chatHandler.getGroupHistory(parts);
+            case "GET_NOTIFICATIONS": return chatHandler.getNotifications(parts);
+            case "MARK_NOTIFICATIONS_READ": return chatHandler.markNotificationsRead(parts);
+            case "MARK_SEEN": return chatHandler.markSeen(parts);
+            case "GET_SEEN": return chatHandler.getSeen(parts);
             default: return "ERROR|Unknown command";
         }
     }
@@ -372,6 +376,7 @@ public class Server {
             if (controller != null) controller.addLog("Friend request " + requestId + " accepted.");
             
             String notification = "FRIEND_REQUEST_ACCEPTED|Your friend request was accepted!";
+            chatHandler.saveNotification(senderId, notification);
             ClientHandler senderHandler = activeClients.get(senderId);
             if (senderHandler != null) {
                 senderHandler.sendMessage(notification);
@@ -499,6 +504,7 @@ public class Server {
             int totalContributors = contributorNamesList.size();
 
             String ownerMessage = "GIFT_RECEIVED|" + itemName + "|" + formattedContributors + "|" + itemPrice + "|" + totalContributors + "|video_path_here.mp4";
+            chatHandler.saveNotification(ownerId, ownerMessage);
             
             ClientHandler ownerHandler = activeClients.get(ownerId);
             if (ownerHandler != null) {
@@ -507,6 +513,7 @@ public class Server {
 
             for (int contributorId : contributorIds) {
                 String contributorMessage = "GIFT_BOUGHT|You have successfully bought " + itemName + " for your friend " + ownerName + "!";
+                chatHandler.saveNotification(contributorId, contributorMessage);
                 ClientHandler contributorHandler = activeClients.get(contributorId);
                 if (contributorHandler != null) {
                     contributorHandler.sendMessage(contributorMessage);

@@ -5,8 +5,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-// chats and secret gift groups
-// everything is saved in the database so people who were offline get the messages later
+// chats, secret gift groups and notifications
+// everything is saved in the database so people who were offline get them later
 public class ChatHandler {
 
     private final Connection con;
@@ -27,7 +27,13 @@ public class ChatHandler {
                 + "PRIMARY KEY (GROUP_ID, USER_ID))",
             "CREATE TABLE GROUP_MESSAGES (ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
                 + "GROUP_ID INT NOT NULL, SENDER_ID INT NOT NULL, BODY VARCHAR(1000) NOT NULL, "
-                + "SENT_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+                + "SENT_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE TABLE NOTIFICATIONS (ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
+                + "USER_ID INT NOT NULL, LINE VARCHAR(1000) NOT NULL, IS_READ BOOLEAN DEFAULT FALSE, "
+                + "CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
+            // how many messages of each chat a user has read ("f12" = chat with user 12, "g3" = group 3)
+            "CREATE TABLE LAST_SEEN (USER_ID INT NOT NULL, CHAT_KEY VARCHAR(20) NOT NULL, SEEN_COUNT INT NOT NULL, "
+                + "PRIMARY KEY (USER_ID, CHAT_KEY))"
         };
         for (String sql : tables) {
             try (Statement st = con.createStatement()) {
@@ -152,6 +158,9 @@ public class ChatHandler {
         // tell the members who are online, the others see it in GET_MY_GROUPS when they log in
         String invite = "GROUP_INVITE|" + groupInfo(groupId);
         for (int memberId : members) {
+            if (memberId != creatorId) {
+                saveNotification(memberId, invite);
+            }
             ClientHandler h = Server.activeClients.get(memberId);
             if (memberId != creatorId && h != null) {
                 h.sendMessage(invite);
@@ -248,6 +257,101 @@ public class ChatHandler {
         } catch (SQLException e) {
             e.printStackTrace();
             return "GROUP_HISTORY_ERROR|Database error";
+        }
+        return result.toString();
+    }
+
+    // ---------- notifications ----------
+
+    // keeps a notification so the user still sees it if they were offline
+    public void saveNotification(int userId, String line) {
+        String sql = "INSERT INTO NOTIFICATIONS (USER_ID, LINE) VALUES (?, ?)";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, line);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // GET_NOTIFICATIONS|userId  ->  NOTIFICATIONS|time~read~line;time~read~line;...  (oldest first)
+    public String getNotifications(String[] parts) {
+        int userId = Integer.parseInt(parts[1]);
+        String sql = "SELECT LINE, IS_READ, CREATED_AT FROM NOTIFICATIONS WHERE USER_ID = ? ORDER BY ID";
+        StringBuilder result = new StringBuilder("NOTIFICATIONS|");
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                result.append(formatTime(rs.getTimestamp("CREATED_AT"))).append("~")
+                      .append(rs.getBoolean("IS_READ")).append("~")
+                      .append(rs.getString("LINE").replace(";", ",")).append(";");   // the line is last, so it can have ~ in it
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "NOTIFICATIONS_ERROR|Database error";
+        }
+        return result.toString();
+    }
+
+    // MARK_NOTIFICATIONS_READ|userId
+    public String markNotificationsRead(String[] parts) {
+        int userId = Integer.parseInt(parts[1]);
+        String sql = "UPDATE NOTIFICATIONS SET IS_READ = TRUE WHERE USER_ID = ?";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "MARK_READ_ERROR|Database error";
+        }
+        return "MARK_READ_SUCCESS";
+    }
+
+    // ---------- unread counts ----------
+
+    // MARK_SEEN|userId|chatKey|count
+    public String markSeen(String[] parts) {
+        int userId = Integer.parseInt(parts[1]);
+        String chatKey = parts[2];
+        int count = Integer.parseInt(parts[3]);
+
+        String update = "UPDATE LAST_SEEN SET SEEN_COUNT = ? WHERE USER_ID = ? AND CHAT_KEY = ?";
+        String insert = "INSERT INTO LAST_SEEN (USER_ID, CHAT_KEY, SEEN_COUNT) VALUES (?, ?, ?)";
+        try (PreparedStatement ps = con.prepareStatement(update)) {
+            ps.setInt(1, count);
+            ps.setInt(2, userId);
+            ps.setString(3, chatKey);
+            if (ps.executeUpdate() == 0) {
+                try (PreparedStatement ps2 = con.prepareStatement(insert)) {
+                    ps2.setInt(1, userId);
+                    ps2.setString(2, chatKey);
+                    ps2.setInt(3, count);
+                    ps2.executeUpdate();
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "MARK_SEEN_ERROR|Database error";
+        }
+        return "MARK_SEEN_SUCCESS";
+    }
+
+    // GET_SEEN|userId  ->  SEEN|f12~5;g3~2;
+    public String getSeen(String[] parts) {
+        int userId = Integer.parseInt(parts[1]);
+        String sql = "SELECT CHAT_KEY, SEEN_COUNT FROM LAST_SEEN WHERE USER_ID = ?";
+        StringBuilder result = new StringBuilder("SEEN|");
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                result.append(rs.getString("CHAT_KEY")).append("~").append(rs.getInt("SEEN_COUNT")).append(";");
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "SEEN_ERROR|Database error";
         }
         return result.toString();
     }
