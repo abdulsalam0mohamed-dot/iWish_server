@@ -77,6 +77,7 @@ public void startServer() {
     case "GET_USER_DATA": return handleGetUserData(parts);
     
     case "ADD_WISH_ITEM":     return wishListHandler.addItem(parts);
+    case "ADD_NEW_ITEM":      return wishListHandler.addNewItem(parts);
     case "EDIT_WISH_ITEM":    return wishListHandler.editItem(parts);
     case "REMOVE_WISH_ITEM":  return wishListHandler.removeItem(parts);
     case "GET_WISH_LIST":     return wishListHandler.getWishlist(parts);
