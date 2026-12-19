@@ -9,6 +9,55 @@ public class WishListHandler {
     public WishListHandler(Connection con) {
         this.con = con;
     }
+    
+    
+        // ADD_NEW_ITEM|userId|name|price|target|category|note|visible
+    public String addNewItem(String[] parts) {
+        if (parts.length < 5) return "ADD_NEW_ITEM_ERROR|Missing data";
+
+        int userId;
+        double price, target;
+        try {
+            userId = Integer.parseInt(parts[1]);
+            price = Double.parseDouble(parts[3]);
+            target = Double.parseDouble(parts[4]);
+        } catch (NumberFormatException e) {
+            return "ADD_NEW_ITEM_ERROR|Invalid number";
+        }
+
+        String name = parts[2].trim();
+        String category = parts.length > 5 ? parts[5].trim() : "";
+        String note = parts.length > 6 ? parts[6].trim() : "";
+        int visible = (parts.length > 7 && parts[7].trim().equals("0")) ? 0 : 1;
+
+        if (name.isEmpty()) return "ADD_NEW_ITEM_ERROR|Item name is required";
+        if (price <= 0 || target <= 0) return "ADD_NEW_ITEM_ERROR|Price must be positive";
+
+        try {
+            int itemId = -1;
+            try (PreparedStatement ps = con.prepareStatement(
+                    "INSERT INTO ITEMS (NAME, PRICE, CATEGORY, NOTE, IS_VISIBLE) VALUES (?, ?, ?, ?, ?)",
+                    Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, name);
+                ps.setDouble(2, price);
+                ps.setString(3, category.isEmpty() ? null : category);
+                ps.setString(4, note.isEmpty() ? null : note);
+                ps.setInt(5, visible);
+                ps.executeUpdate();
+                ResultSet keys = ps.getGeneratedKeys();
+                if (keys.next()) itemId = keys.getInt(1);
+            }
+            if (itemId == -1) return "ADD_NEW_ITEM_FAILED";
+
+            String r = addItem(new String[]{"ADD_WISH_ITEM",
+                    String.valueOf(userId), String.valueOf(itemId), String.valueOf(target)});
+            return r.equals("ADD_WISH_ITEM_SUCCESS") ? "ADD_NEW_ITEM_SUCCESS" : "ADD_NEW_ITEM_FAILED";
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "ADD_NEW_ITEM_FAILED";
+        }
+    }
+    
 
     // ADD_WISH_ITEM|userId|itemId|targetAmount
     public String addItem(String[] parts) {
