@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // chats, secret gift groups and notifications
-// everything is saved in the database so people who were offline get them later
+// gift groups and notifications are saved in the database, chat messages are only sent to people who are online
 public class ChatHandler {
 
     private final Connection con;
@@ -18,22 +18,13 @@ public class ChatHandler {
     // makes the chat tables the first time the server runs (skips them if they are already there)
     public void createTables() {
         String[] tables = {
-            "CREATE TABLE CHAT_MESSAGES (ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
-                + "SENDER_ID INT NOT NULL, RECEIVER_ID INT NOT NULL, BODY VARCHAR(1000) NOT NULL, "
-                + "SENT_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
             "CREATE TABLE GIFT_GROUPS (ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
                 + "OWNER_ID INT NOT NULL, CREATOR_ID INT NOT NULL, GIFT_NAME VARCHAR(200), GROUP_NAME VARCHAR(200))",
             "CREATE TABLE GIFT_GROUP_MEMBERS (GROUP_ID INT NOT NULL, USER_ID INT NOT NULL, "
                 + "PRIMARY KEY (GROUP_ID, USER_ID))",
-            "CREATE TABLE GROUP_MESSAGES (ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
-                + "GROUP_ID INT NOT NULL, SENDER_ID INT NOT NULL, BODY VARCHAR(1000) NOT NULL, "
-                + "SENT_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
             "CREATE TABLE NOTIFICATIONS (ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
                 + "USER_ID INT NOT NULL, LINE VARCHAR(1000) NOT NULL, IS_READ BOOLEAN DEFAULT FALSE, "
-                + "CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
-            // how many messages of each chat a user has read ("f12" = chat with user 12, "g3" = group 3)
-            "CREATE TABLE LAST_SEEN (USER_ID INT NOT NULL, CHAT_KEY VARCHAR(20) NOT NULL, SEEN_COUNT INT NOT NULL, "
-                + "PRIMARY KEY (USER_ID, CHAT_KEY))"
+                + "CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
         };
         for (String sql : tables) {
             try (Statement st = con.createStatement()) {
@@ -52,49 +43,12 @@ public class ChatHandler {
         int receiverId = Integer.parseInt(parts[2]);
         String message = parts[3];
 
-        String sql = "INSERT INTO CHAT_MESSAGES (SENDER_ID, RECEIVER_ID, BODY) VALUES (?, ?, ?)";
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, senderId);
-            ps.setInt(2, receiverId);
-            ps.setString(3, message);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return "CHAT_ERROR|Could not save the message";
-        }
-
-        // if the friend is online send it now, if not they get it from the history when they log in
+        // only reaches the friend if they are online
         ClientHandler receiver = Server.activeClients.get(receiverId);
         if (receiver != null) {
             receiver.sendMessage("NEW_CHAT|" + senderId + "|" + message);
         }
         return "CHAT_SENT_SUCCESS";
-    }
-
-    // GET_CHAT_HISTORY|myId|friendId  ->  CHAT_HISTORY|senderId~time~text;senderId~time~text;...
-    public String getChatHistory(String[] parts) {
-        int myId = Integer.parseInt(parts[1]);
-        int friendId = Integer.parseInt(parts[2]);
-
-        String sql = "SELECT SENDER_ID, BODY, SENT_AT FROM CHAT_MESSAGES "
-                + "WHERE (SENDER_ID = ? AND RECEIVER_ID = ?) OR (SENDER_ID = ? AND RECEIVER_ID = ?) ORDER BY ID";
-        StringBuilder result = new StringBuilder("CHAT_HISTORY|");
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, myId);
-            ps.setInt(2, friendId);
-            ps.setInt(3, friendId);
-            ps.setInt(4, myId);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                result.append(rs.getInt("SENDER_ID")).append("~")
-                      .append(formatTime(rs.getTimestamp("SENT_AT"))).append("~")
-                      .append(clean(rs.getString("BODY"))).append(";");
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return "CHAT_HISTORY_ERROR|Database error";
-        }
-        return result.toString();
     }
 
     // CREATE_GIFT_GROUP|creatorId|ownerId|giftName|groupName|memberId,memberId,...
@@ -210,20 +164,8 @@ public class ChatHandler {
                 return "ERROR|Group not found";
             }
             members = old;
-        } else {
-            if (!members.contains(senderId)) {
-                return "ERROR|You are not in this group";
-            }
-            String sql = "INSERT INTO GROUP_MESSAGES (GROUP_ID, SENDER_ID, BODY) VALUES (?, ?, ?)";
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-                ps.setInt(1, groupId);
-                ps.setInt(2, senderId);
-                ps.setString(3, message);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                e.printStackTrace();
-                return "ERROR|Could not save the message";
-            }
+        } else if (!members.contains(senderId)) {
+            return "ERROR|You are not in this group";
         }
 
         for (int memberId : members) {
@@ -233,32 +175,6 @@ public class ChatHandler {
             }
         }
         return "GROUP_CHAT_SENT_SUCCESS";
-    }
-
-    // GET_GROUP_HISTORY|groupId|myId  ->  GROUP_HISTORY|senderId~time~text;...
-    public String getGroupHistory(String[] parts) {
-        int groupId = Integer.parseInt(parts[1]);
-        int myId = Integer.parseInt(parts[2]);
-
-        if (!getMembers(groupId).contains(myId)) {
-            return "GROUP_HISTORY_ERROR|You are not in this group";
-        }
-
-        String sql = "SELECT SENDER_ID, BODY, SENT_AT FROM GROUP_MESSAGES WHERE GROUP_ID = ? ORDER BY ID";
-        StringBuilder result = new StringBuilder("GROUP_HISTORY|");
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, groupId);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                result.append(rs.getInt("SENDER_ID")).append("~")
-                      .append(formatTime(rs.getTimestamp("SENT_AT"))).append("~")
-                      .append(clean(rs.getString("BODY"))).append(";");
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return "GROUP_HISTORY_ERROR|Database error";
-        }
-        return result.toString();
     }
 
     // ---------- notifications ----------
@@ -307,53 +223,6 @@ public class ChatHandler {
             return "MARK_READ_ERROR|Database error";
         }
         return "MARK_READ_SUCCESS";
-    }
-
-    // ---------- unread counts ----------
-
-    // MARK_SEEN|userId|chatKey|count
-    public String markSeen(String[] parts) {
-        int userId = Integer.parseInt(parts[1]);
-        String chatKey = parts[2];
-        int count = Integer.parseInt(parts[3]);
-
-        String update = "UPDATE LAST_SEEN SET SEEN_COUNT = ? WHERE USER_ID = ? AND CHAT_KEY = ?";
-        String insert = "INSERT INTO LAST_SEEN (USER_ID, CHAT_KEY, SEEN_COUNT) VALUES (?, ?, ?)";
-        try (PreparedStatement ps = con.prepareStatement(update)) {
-            ps.setInt(1, count);
-            ps.setInt(2, userId);
-            ps.setString(3, chatKey);
-            if (ps.executeUpdate() == 0) {
-                try (PreparedStatement ps2 = con.prepareStatement(insert)) {
-                    ps2.setInt(1, userId);
-                    ps2.setString(2, chatKey);
-                    ps2.setInt(3, count);
-                    ps2.executeUpdate();
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return "MARK_SEEN_ERROR|Database error";
-        }
-        return "MARK_SEEN_SUCCESS";
-    }
-
-    // GET_SEEN|userId  ->  SEEN|f12~5;g3~2;
-    public String getSeen(String[] parts) {
-        int userId = Integer.parseInt(parts[1]);
-        String sql = "SELECT CHAT_KEY, SEEN_COUNT FROM LAST_SEEN WHERE USER_ID = ?";
-        StringBuilder result = new StringBuilder("SEEN|");
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, userId);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                result.append(rs.getString("CHAT_KEY")).append("~").append(rs.getInt("SEEN_COUNT")).append(";");
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return "SEEN_ERROR|Database error";
-        }
-        return result.toString();
     }
 
     // ---------- helpers ----------

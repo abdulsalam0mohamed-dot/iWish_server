@@ -134,22 +134,14 @@ public class Server {
             case "SEND_CHAT":
                 // limit 4: a chat message may contain the "|" character
                 return chatHandler.sendChat(message.split("\\|", 4));
-            case "GET_CHAT_HISTORY":
-                return chatHandler.getChatHistory(parts);
             case "CREATE_GROUP":
                 return handleCreateGroup(parts);
             case "SEND_GROUP_CHAT":
                 return chatHandler.sendGroupChat(message.split("\\|", 4));
-            case "GET_GROUP_HISTORY":
-                return chatHandler.getGroupHistory(parts);
             case "CREATE_GIFT_GROUP":
                 return chatHandler.createGiftGroup(parts);
             case "GET_MY_GROUPS":
                 return chatHandler.getMyGroups(parts);
-            case "MARK_SEEN":
-                return chatHandler.markSeen(parts);
-            case "GET_SEEN":
-                return chatHandler.getSeen(parts);
             case "GET_NOTIFICATIONS":
                 return chatHandler.getNotifications(parts);
             case "MARK_NOTIFICATIONS_READ":
