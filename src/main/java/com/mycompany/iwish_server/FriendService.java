@@ -4,9 +4,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
 
 public class FriendService {
@@ -32,10 +29,10 @@ public class FriendService {
 
     // Returns: id,name,email,status;  (status = PENDING if I already sent a request, otherwise NONE)
     public String handleSearchUsers(String[] parts) {
-      
+
         int myId = Integer.parseInt(parts[1]);
         String raw = parts.length < 3 ? "" : parts[2].trim().toLowerCase();
-        
+
         String text = "%" + raw + "%";
 
         String sql = "SELECT U.ID, U.NAME, U.EMAIL, "
@@ -126,7 +123,7 @@ public class FriendService {
         String pair = "((SENDER_ID = ? AND RECEIVER_ID = ?) OR (SENDER_ID = ? AND RECEIVER_ID = ?))";
 
         try {
-         
+            // 1) already friends?
             try (PreparedStatement ps = con.prepareStatement(
                     "SELECT 1 FROM FRIENDSHIPS WHERE USER_A_ID = ? AND USER_B_ID = ?")) {
                 ps.setInt(1, Math.min(senderId, receiverId));
@@ -136,7 +133,7 @@ public class FriendService {
                 }
             }
 
-           
+            // 2) is there already a pending request between them? (and who sent it)
             try (PreparedStatement ps = con.prepareStatement(
                     "SELECT SENDER_ID FROM FRIEND_REQUESTS WHERE UPPER(TRIM(STATUS)) = 'PENDING' AND " + pair)) {
                 ps.setInt(1, senderId);
@@ -151,7 +148,7 @@ public class FriendService {
                 }
             }
 
-         
+            // 3) delete old answered requests (accepted / declined...) so they cannot block the new one
             try (PreparedStatement ps = con.prepareStatement(
                     "DELETE FROM FRIEND_REQUESTS WHERE UPPER(TRIM(STATUS)) <> 'PENDING' AND " + pair)) {
                 ps.setInt(1, senderId);
@@ -161,7 +158,7 @@ public class FriendService {
                 ps.executeUpdate();
             }
 
-          
+            // 4) create the new request
             try (PreparedStatement ps = con.prepareStatement(
                     "INSERT INTO FRIEND_REQUESTS (SENDER_ID, RECEIVER_ID, STATUS) VALUES (?, ?, 'PENDING')")) {
                 ps.setInt(1, senderId);
@@ -209,40 +206,35 @@ public class FriendService {
     public String handleAcceptRequest(String[] parts) {
         int requestId = Integer.parseInt(parts[1]);
         try {
-            con.setAutoCommit(false);
-
             int senderId = 0, receiverId = 0;
-            String selectSql = "SELECT SENDER_ID, RECEIVER_ID FROM FRIEND_REQUESTS WHERE ID = ? AND STATUS = 'PENDING'";
-            try (PreparedStatement ps1 = con.prepareStatement(selectSql)) {
-                ps1.setInt(1, requestId);
-                ResultSet rs = ps1.executeQuery();
-                System.out.println(rs.toString());
-                if (rs.next()) {
-                    senderId = rs.getInt("SENDER_ID");
-                    receiverId = rs.getInt("RECEIVER_ID");
-                } else {
-                    con.rollback();
+
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT SENDER_ID, RECEIVER_ID FROM FRIEND_REQUESTS "
+                    + "WHERE ID = ? AND UPPER(TRIM(STATUS)) = 'PENDING'")) {
+                ps.setInt(1, requestId);
+                ResultSet rs = ps.executeQuery();
+                if (!rs.next()) {
                     return "ACCEPT_ERROR|Request not found";
                 }
+                senderId = rs.getInt("SENDER_ID");
+                receiverId = rs.getInt("RECEIVER_ID");
             }
-
-            String updateSql = "UPDATE FRIEND_REQUESTS SET STATUS = 'ACCEPTED' WHERE ID = ?";
-            try (PreparedStatement ps2 = con.prepareStatement(updateSql)) {
-                ps2.setInt(1, requestId);
-                ps2.executeUpdate();
-            }
-
             int userA = Math.min(senderId, receiverId);
             int userB = Math.max(senderId, receiverId);
 
-            String insertSql = "INSERT INTO FRIENDSHIPS (USER_A_ID, USER_B_ID) VALUES (?, ?)";
-            try (PreparedStatement ps3 = con.prepareStatement(insertSql)) {
-                ps3.setInt(1, userA);
-                ps3.setInt(2, userB);
-                ps3.executeUpdate();
+            try (PreparedStatement ps = con.prepareStatement(
+                    "INSERT INTO FRIENDSHIPS (USER_A_ID, USER_B_ID) VALUES (?, ?)")) {
+                ps.setInt(1, userA);
+                ps.setInt(2, userB);
+                ps.executeUpdate();
             }
 
-            con.commit();
+            try (PreparedStatement ps = con.prepareStatement(
+                    "UPDATE FRIEND_REQUESTS SET STATUS = 'ACCEPTED' WHERE ID = ?")) {
+                ps.setInt(1, requestId);
+                ps.executeUpdate();
+            }
+
             if (controller != null) controller.addLog("Friend request " + requestId + " accepted.");
 
             String notification = "FRIEND_REQUEST_ACCEPTED|Your friend request was accepted!";
@@ -254,14 +246,8 @@ public class FriendService {
             return "ACCEPT_SUCCESS";
 
         } catch (SQLException e) {
-            try { con.rollback(); } catch (SQLException ex) { ex.printStackTrace(); }
+            e.printStackTrace();
             return "ACCEPT_FAILED";
-        } finally {
-            try {
-                con.setAutoCommit(true);
-            } catch (SQLException ex) {
-                ex.printStackTrace();
-            }
         }
     }
 
