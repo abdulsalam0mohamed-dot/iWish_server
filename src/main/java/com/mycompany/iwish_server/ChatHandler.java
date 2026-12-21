@@ -15,28 +15,6 @@ public class ChatHandler {
         this.con = con;
     }
 
-    // makes the chat tables the first time the server runs (skips them if they are already there)
-    public void createTables() {
-        String[] tables = {
-            "CREATE TABLE GIFT_GROUPS (ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
-                + "OWNER_ID INT NOT NULL, CREATOR_ID INT NOT NULL, GIFT_NAME VARCHAR(200), GROUP_NAME VARCHAR(200))",
-            "CREATE TABLE GIFT_GROUP_MEMBERS (GROUP_ID INT NOT NULL, USER_ID INT NOT NULL, "
-                + "PRIMARY KEY (GROUP_ID, USER_ID))",
-            "CREATE TABLE NOTIFICATIONS (ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
-                + "USER_ID INT NOT NULL, LINE VARCHAR(1000) NOT NULL, IS_READ BOOLEAN DEFAULT FALSE, "
-                + "CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-        };
-        for (String sql : tables) {
-            try (Statement st = con.createStatement()) {
-                st.executeUpdate(sql);
-            } catch (SQLException e) {
-                if (!"X0Y32".equals(e.getSQLState())) { // X0Y32 = table already exists
-                    e.printStackTrace();
-                }
-            }
-        }
-    }
-
     // SEND_CHAT|senderId|receiverId|message
     public String sendChat(String[] parts) {
         int senderId = Integer.parseInt(parts[1]);

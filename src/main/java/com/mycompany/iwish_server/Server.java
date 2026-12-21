@@ -39,7 +39,6 @@ public class Server {
             wishListHandler = new WishListHandler(con);
             contributionHandler = new ContributionHandler(con);
             chatHandler = new ChatHandler(con);
-            chatHandler.createTables();
         } catch (SQLException ex) {
             Logger.getLogger(Server.class.getName()).log(Level.SEVERE, null, ex);
         }
