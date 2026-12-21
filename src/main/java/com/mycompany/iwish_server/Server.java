@@ -31,6 +31,9 @@ public class Server {
 
     public static HomePageController controller;
 
+    private volatile boolean running = false;
+    private ServerSocket serverSocket;
+
     public Server() {
         try {
             DriverManager.registerDriver(new ClientDriver());
@@ -47,22 +50,72 @@ public class Server {
     }
 
     public void startServer() {
-        try (ServerSocket serverSocket = new ServerSocket(PORT)) {
+        if (running) return;
+
+        try {
+            serverSocket = new ServerSocket(PORT);
+            running = true;
             System.out.println("Server started on port " + PORT);
 
-            while (true) {
+            if (controller != null) {
+                controller.addLog("Server started on port " + PORT);
+            }
+
+            while (running) {
                 Socket clientSocket = serverSocket.accept();
                 if (controller != null) {
                     controller.addLog("New connection from: " + clientSocket.getInetAddress().getHostAddress());
                 }
 
                 ClientHandler clientHandler = new ClientHandler(clientSocket, this);
+                clientHandler.setDaemon(true);
                 clientHandler.start();
             }
         } catch (IOException e) {
-            System.out.println("Server error: " + e.getMessage());
-            e.printStackTrace();
+            if (running) {
+                System.out.println("Server error: " + e.getMessage());
+                e.printStackTrace();
+            }
+        } finally {
+            running = false;
+            try {
+                if (serverSocket != null && !serverSocket.isClosed()) {
+                    serverSocket.close();
+                }
+            } catch (IOException ex) {
+                ex.printStackTrace();
+            }
         }
+    }
+
+    public void stopServer() {
+        if (!running && serverSocket == null) return;
+
+        running = false;
+
+        new Thread(() -> {
+            try {
+                if (serverSocket != null && !serverSocket.isClosed()) {
+                    serverSocket.close();
+                }
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+
+            for (ClientHandler handler : activeClients.values()) {
+                handler.closeConnection();
+            }
+            activeClients.clear();
+            activeGroups.clear();
+
+            if (controller != null) {
+                controller.addLog("Server stopped. All clients disconnected.");
+            }
+        }, "ServerStopThread").start();
+    }
+
+    public boolean isRunning() {
+        return running;
     }
 
     public String handleClientMessage(String message, ClientHandler handler) {
@@ -89,7 +142,6 @@ public class Server {
             case "GET_USER_DATA":
                 return handleGetUserData(parts);
 
-            // Wish list + contribution (Kenzy)
             case "ADD_WISH_ITEM":
                 return wishListHandler.addItem(parts);
             case "ADD_NEW_ITEM":
@@ -109,7 +161,6 @@ public class Server {
                 return r;
             }
 
-            // Friends (Retage)
             case "SEND_REQUEST":
                 return friendService.handleSendRequest(parts);
             case "ACCEPT_REQUEST":
@@ -129,9 +180,7 @@ public class Server {
             case "REMOVE_FRIEND":
                 return friendService.handleRemoveFriend(parts);
 
-            // Chat, gift groups and notifications (AbdelRahman)
             case "SEND_CHAT":
-                // limit 4: a chat message may contain the "|" character
                 return chatHandler.sendChat(message.split("\\|", 4));
             case "CREATE_GROUP":
                 return handleCreateGroup(parts);

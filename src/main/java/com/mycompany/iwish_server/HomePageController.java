@@ -1,33 +1,60 @@
 package com.mycompany.iwish_server;
 
 import javafx.application.Platform;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
-import javafx.scene.control.*;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 
 public class HomePageController {
 
     @FXML private Label lblStatus;
+    @FXML private Button btnStartStop;
     @FXML private Label lblOnlineCount;
-    @FXML private ListView<String> lstClients;
-    @FXML private ListView<String> lstLogs;
-    @FXML private TextField txtItemName;
-    @FXML private TextField txtItemPrice;
-    
+    @FXML private VBox clientsBox;
+    @FXML private ScrollPane logScroll;
+    @FXML private VBox logBox;
+    @FXML private Label dbStatusLabel;
+    @FXML private Label portLabel;
+
     private Server serverLogic;
-    private ObservableList<String> clientNames = FXCollections.observableArrayList();
+    private Thread serverThread;
+    private boolean serverRunning = false;
 
     @FXML
     public void initialize() {
-        lstClients.setItems(clientNames);
+        startClientMonitor();
+        startServer();
+    }
+
+    private void startServer() {
+        if (serverRunning) return;
 
         serverLogic = new Server();
-        new Thread(() -> serverLogic.startServer()).start();
-        
-        startClientMonitor();
-        
-        addLog("Server UI initialized and listening on port 5000.");
+        serverThread = new Thread(() -> serverLogic.startServer());
+        serverThread.setDaemon(true);
+        serverThread.start();
+
+        setServerRunning(true);
+        addLog("Server started and listening on port 5000.");
+    }
+
+    private void stopServer() {
+        if (!serverRunning) return;
+
+        setServerRunning(false);
+
+        if (serverLogic != null) {
+            serverLogic.stopServer();
+        }
+
+        addLog("Server stopped by admin. All clients disconnected.");
     }
 
     private void startClientMonitor() {
@@ -35,57 +62,78 @@ public class HomePageController {
             while (true) {
                 try {
                     Thread.sleep(1000);
-                    
                     int onlineCount = Server.activeClients.size();
 
                     Platform.runLater(() -> {
                         lblOnlineCount.setText(onlineCount + " ONLINE");
-                        
-                        clientNames.clear();
-                        Server.activeClients.forEach((userId, handler) -> {
-                            clientNames.add("User ID: " + userId + " | IP: " + handler.getClientIP());
-                        });
+                        rebuildClients();
                     });
-                    
                 } catch (InterruptedException e) {
-                    e.printStackTrace();
+                    Thread.currentThread().interrupt();
+                    return;
                 }
             }
         });
-        
         monitorThread.setDaemon(true);
         monitorThread.start();
     }
 
-    public void addLog(String message) {
-        Platform.runLater(() -> {
-            lstLogs.getItems().add(message);
-            if (!lstLogs.getItems().isEmpty()) {
-                lstLogs.scrollTo(lstLogs.getItems().size() - 1);
-            }
+    private void rebuildClients() {
+        clientsBox.getChildren().clear();
+        Server.activeClients.forEach((userId, handler) -> {
+            HBox row = new HBox(8.0);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("client-row");
+
+            Circle dot = new Circle(4.0);
+            dot.getStyleClass().add("online-dot");
+
+            Label name = new Label("User " + userId);
+            name.getStyleClass().add("client-name");
+
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+
+            Label ip = new Label(handler.getClientIP());
+            ip.getStyleClass().add("client-meta");
+
+            row.getChildren().addAll(dot, name, spacer, ip);
+            clientsBox.getChildren().add(row);
         });
     }
 
-    @FXML
-    public void handleAddItem() {
-        String name = txtItemName.getText();
-        String price = txtItemPrice.getText();
-        
-        if (name.isEmpty() || price.isEmpty()) {
-            addLog("Error: Missing item details.");
-            return;
-        }
-        
-        addLog("Added item: " + name + " for " + price + " EGP");
-        txtItemName.clear();
-        txtItemPrice.clear();
+    public void addLog(String message) {
+        Runnable task = () -> {
+            Label line = new Label(message);
+            line.getStyleClass().add("log-line");
+            logBox.getChildren().add(line);
+            Platform.runLater(() -> logScroll.setVvalue(1.0));
+        };
+        if (Platform.isFxApplicationThread()) task.run();
+        else Platform.runLater(task);
     }
 
     @FXML
     public void handleStopServer() {
-        lblStatus.setText("● STOPPED");
-        lblStatus.setStyle("-fx-background-color: #5C0E0E; -fx-text-fill: #FF4444;");
-        addLog("Server stopped by admin.");
-        System.exit(0);
+        if (serverRunning) {
+            stopServer();
+        } else {
+            startServer();
+        }
+    }
+
+    private void setServerRunning(boolean running) {
+        serverRunning = running;
+        if (running) {
+            lblStatus.setText("RUNNING");
+            lblStatus.getStyleClass().removeAll("status-label-stopped");
+            lblStatus.getStyleClass().add("status-label");
+            if (btnStartStop != null) btnStartStop.setText("■  Stop Server");
+        } else {
+            lblStatus.setText("STOPPED");
+            lblStatus.getStyleClass().removeAll("status-label");
+            lblStatus.getStyleClass().add("status-label-stopped");
+            if (btnStartStop != null) btnStartStop.setText("▶  Start Server");
+        }
     }
 }

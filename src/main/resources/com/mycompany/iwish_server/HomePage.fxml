@@ -2,136 +2,122 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ListView?>
-<?import javafx.scene.control.TableColumn?>
-<?import javafx.scene.control.TableView?>
-<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.Rectangle?>
 
-<BorderPane stylesheets="@server_styles.css" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.mycompany.iwish_server.HomePageController">
-    
+<BorderPane prefHeight="800.0" prefWidth="1280.0"
+            styleClass="root"
+            stylesheets="@server.css"
+            xmlns="http://javafx.com/javafx/17"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.mycompany.iwish_server.HomePageController">
+
     <top>
-        <HBox alignment="CENTER_LEFT" spacing="20" styleClass="top-bar">
-            <padding>
-                <Insets bottom="10" left="20" right="20" top="10" />
-            </padding>
-            <Label text="i-Wish Server" textFill="WHITE">
-                <font>
-                    <Font name="System Bold" size="20.0" />
-                </font>
-            </Label>
-            <Region HBox.hgrow="ALWAYS" />
-            <Label fx:id="lblStatus" text="● RUNNING" styleClass="status-label" />
-            <Button fx:id="btnStopServer" text="Stop Server" styleClass="btn-stop" onAction="#handleStopServer" />
+        <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="top-bar" BorderPane.alignment="CENTER">
+            <children>
+                <Pane maxHeight="30.0" maxWidth="30.0" minHeight="30.0" minWidth="30.0" prefHeight="30.0" prefWidth="30.0">
+                    <children>
+                        <Rectangle fill="#E8B94A" height="15.0" layoutX="3.0" layoutY="13.0" width="24.0" />
+                        <Rectangle fill="#D4A23A" height="6.0" layoutX="1.0" layoutY="8.0" width="28.0" />
+                        <Rectangle fill="#5A0E0B" height="19.0" layoutX="13.0" layoutY="8.0" width="4.0" />
+                        <Circle fill="TRANSPARENT" layoutX="10.5" layoutY="5.0" radius="3.5" stroke="#E8B94A" strokeWidth="2.0" />
+                        <Circle fill="TRANSPARENT" layoutX="19.5" layoutY="5.0" radius="3.5" stroke="#E8B94A" strokeWidth="2.0" />
+                    </children>
+                </Pane>
+                <Label styleClass="app-title" text="i-Wish Server" />
+                <Region HBox.hgrow="ALWAYS" />
+                <HBox fx:id="statusPill" alignment="CENTER_LEFT" spacing="7.0">
+                    <children>
+                        <Circle fx:id="statusDot" radius="5.0" styleClass="status-dot-on" />
+                        <Label fx:id="lblStatus" styleClass="status-label" text="RUNNING" />
+                    </children>
+                </HBox>
+                <Button fx:id="btnStartStop" mnemonicParsing="false" onAction="#handleStopServer" styleClass="btn-stop" text="■  Stop Server" />
+            </children>
         </HBox>
     </top>
 
     <center>
-        <HBox spacing="20">
+        <HBox spacing="20.0" BorderPane.alignment="TOP_LEFT">
             <padding>
-                <Insets bottom="20" left="20" right="20" top="20" />
+                <Insets bottom="16.0" left="20.0" right="20.0" top="18.0" />
             </padding>
-            
-            <VBox spacing="15" styleClass="panel" HBox.hgrow="ALWAYS">
-                <padding>
-                    <Insets bottom="15" left="15" right="15" top="15" />
-                </padding>
-                
-                <HBox alignment="CENTER_LEFT">
-                    <Label text="Items catalog" styleClass="panel-title">
-                        <font>
-                            <Font name="System Bold" size="18.0" />
-                        </font>
-                    </Label>
-                    <Region HBox.hgrow="ALWAYS" />
-                    <Label text="4 ITEMS" styleClass="item-count" />
-                </HBox>
+            <children>
 
-                <HBox spacing="10" alignment="CENTER_LEFT">
-                    <VBox spacing="5">
-                        <Label text="ITEM NAME" styleClass="input-label" />
-                        <TextField fx:id="txtItemName" promptText="Desk lamp" prefWidth="150" />
-                    </VBox>
-                    <VBox spacing="5">
-                        <Label text="CATEGORY" styleClass="input-label" />
-                        <ComboBox fx:id="cmbCategory" promptText="Tech" prefWidth="120" />
-                    </VBox>
-                    <VBox spacing="5">
-                        <Label text="PRICE (EGP)" styleClass="input-label" />
-                        <TextField fx:id="txtItemPrice" promptText="850" prefWidth="100" />
-                    </VBox>
-                    <VBox spacing="5" alignment="BOTTOM_LEFT">
-                        <Button text="Choose image" styleClass="btn-choose-image" />
-                    </VBox>
-                    <Region HBox.hgrow="ALWAYS" />
-                    <Button fx:id="btnAddItem" text="Add item" styleClass="btn-add" onAction="#handleAddItem" />
-                </HBox>
-
-                <TableView fx:id="tblItems" VBox.vgrow="ALWAYS" styleClass="table-view">
-                    <columns>
-                        <TableColumn fx:id="colId" text="ID" prefWidth="50" />
-                        <TableColumn fx:id="colName" text="NAME" prefWidth="200" />
-                        <TableColumn fx:id="colCategory" text="CATEGORY" prefWidth="100" />
-                        <TableColumn fx:id="colPrice" text="PRICE" prefWidth="100" />
-                        <TableColumn fx:id="colAction" text="" prefWidth="80" />
-                    </columns>
-                </TableView>
-            </VBox>
-
-            <VBox spacing="20" prefWidth="350" minWidth="300">
-                
-                <VBox spacing="10" styleClass="panel">
-                    <padding>
-                        <Insets bottom="15" left="15" right="15" top="15" />
-                    </padding>
-                    <HBox alignment="CENTER_LEFT">
-                        <Label text="Connected clients" styleClass="panel-title">
-                            <font>
-                                <Font name="System Bold" size="18.0" />
-                            </font>
-                        </Label>
-                        <Region HBox.hgrow="ALWAYS" />
-                        <Label fx:id="lblOnlineCount" text="0 ONLINE" styleClass="item-count" />
-                    </HBox>
-                    
-                    <ListView fx:id="lstClients" prefHeight="150" styleClass="list-view" />
+                <VBox spacing="20.0" HBox.hgrow="ALWAYS">
+                    <children>
+                        <VBox styleClass="panel" VBox.vgrow="ALWAYS">
+                            <padding>
+                                <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                            </padding>
+                            <children>
+                                <HBox alignment="BASELINE_LEFT" spacing="8.0">
+                                    <children>
+                                        <Label styleClass="panel-title" text="Connected clients" />
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Label fx:id="lblOnlineCount" styleClass="item-count" text="0 ONLINE" />
+                                    </children>
+                                </HBox>
+                                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent;">
+                                    <content>
+                                        <VBox fx:id="clientsBox" spacing="4.0">
+                                            <padding>
+                                                <Insets top="8.0" />
+                                            </padding>
+                                        </VBox>
+                                    </content>
+                                </ScrollPane>
+                            </children>
+                        </VBox>
+                    </children>
                 </VBox>
 
-                <VBox spacing="10" styleClass="panel-dark" VBox.vgrow="ALWAYS">
-                    <padding>
-                        <Insets bottom="15" left="15" right="15" top="15" />
-                    </padding>
-                    <HBox alignment="CENTER_LEFT">
-                        <Label text="Live log" textFill="#F5DEB3">
-                            <font>
-                                <Font name="System Bold" size="18.0" />
-                            </font>
-                        </Label>
-                        <Region HBox.hgrow="ALWAYS" />
-                        <Label text="TAIL" textFill="#F5DEB3" />
-                    </HBox>
-                    
-                    <ListView fx:id="lstLogs" VBox.vgrow="ALWAYS" styleClass="list-view-dark" />
+                <VBox spacing="20.0" maxWidth="520.0" minWidth="520.0" prefWidth="520.0" HBox.hgrow="NEVER">
+                    <children>
+                        <VBox spacing="8.0" styleClass="panel-dark" VBox.vgrow="ALWAYS">
+                            <padding>
+                                <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                            </padding>
+                            <children>
+                                <HBox alignment="BASELINE_LEFT">
+                                    <children>
+                                        <Label styleClass="log-title" text="Live log" />
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Label styleClass="log-tail" text="TAIL" />
+                                    </children>
+                                </HBox>
+                                <ScrollPane fx:id="logScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="log-scroll" VBox.vgrow="ALWAYS">
+                                    <content>
+                                        <VBox fx:id="logBox" spacing="6.0" />
+                                    </content>
+                                </ScrollPane>
+                            </children>
+                        </VBox>
+                    </children>
                 </VBox>
-            </VBox>
+
+            </children>
         </HBox>
     </center>
 
     <bottom>
-        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="bottom-bar">
+        <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="bottom-bar" BorderPane.alignment="CENTER">
             <padding>
-                <Insets bottom="10" left="20" right="20" top="10" />
+                <Insets bottom="8.0" left="20.0" right="20.0" top="8.0" />
             </padding>
-            <Label text="● Database: Connected" textFill="#F5DEB3" />
-            <Region HBox.hgrow="ALWAYS" />
-            <Label text="PORT 5000 · TLS DISABLED" textFill="#F5DEB3" />
+            <children>
+                <Circle fx:id="dbDot" radius="4.0" fill="#90EE90" />
+                <Label fx:id="dbStatusLabel" styleClass="footer-text" text="Database: Connected" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Label fx:id="portLabel" styleClass="footer-muted" text="PORT 8080 · TLS READY" />
+            </children>
         </HBox>
     </bottom>
 </BorderPane>
