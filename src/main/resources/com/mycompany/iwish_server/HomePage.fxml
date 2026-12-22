@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.Rectangle?>
+
+<BorderPane prefHeight="800.0" prefWidth="1280.0"
+            styleClass="root"
+            stylesheets="@server.css"
+            xmlns="http://javafx.com/javafx/17"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.mycompany.iwish_server.HomePageController">
+
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="top-bar" BorderPane.alignment="CENTER">
+            <children>
+                <Pane maxHeight="30.0" maxWidth="30.0" minHeight="30.0" minWidth="30.0" prefHeight="30.0" prefWidth="30.0">
+                    <children>
+                        <Rectangle fill="#E8B94A" height="15.0" layoutX="3.0" layoutY="13.0" width="24.0" />
+                        <Rectangle fill="#D4A23A" height="6.0" layoutX="1.0" layoutY="8.0" width="28.0" />
+                        <Rectangle fill="#5A0E0B" height="19.0" layoutX="13.0" layoutY="8.0" width="4.0" />
+                        <Circle fill="TRANSPARENT" layoutX="10.5" layoutY="5.0" radius="3.5" stroke="#E8B94A" strokeWidth="2.0" />
+                        <Circle fill="TRANSPARENT" layoutX="19.5" layoutY="5.0" radius="3.5" stroke="#E8B94A" strokeWidth="2.0" />
+                    </children>
+                </Pane>
+                <Label styleClass="app-title" text="i-Wish Server" />
+                <Region HBox.hgrow="ALWAYS" />
+                <HBox fx:id="statusPill" alignment="CENTER_LEFT" spacing="7.0">
+                    <children>
+                        <Circle fx:id="statusDot" radius="5.0" styleClass="status-dot-on" />
+                        <Label fx:id="lblStatus" styleClass="status-label" text="RUNNING" />
+                    </children>
+                </HBox>
+                <Button fx:id="btnStartStop" mnemonicParsing="false" onAction="#handleStopServer" styleClass="btn-stop" text="■  Stop Server" />
+            </children>
+        </HBox>
+    </top>
+
+    <center>
+        <HBox spacing="20.0" BorderPane.alignment="TOP_LEFT">
+            <padding>
+                <Insets bottom="16.0" left="20.0" right="20.0" top="18.0" />
+            </padding>
+            <children>
+
+                <VBox spacing="20.0" HBox.hgrow="ALWAYS">
+                    <children>
+                        <VBox styleClass="panel" VBox.vgrow="ALWAYS">
+                            <padding>
+                                <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                            </padding>
+                            <children>
+                                <HBox alignment="BASELINE_LEFT" spacing="8.0">
+                                    <children>
+                                        <Label styleClass="panel-title" text="Connected clients" />
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Label fx:id="lblOnlineCount" styleClass="item-count" text="0 ONLINE" />
+                                    </children>
+                                </HBox>
+                                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent;">
+                                    <content>
+                                        <VBox fx:id="clientsBox" spacing="4.0">
+                                            <padding>
+                                                <Insets top="8.0" />
+                                            </padding>
+                                        </VBox>
+                                    </content>
+                                </ScrollPane>
+                            </children>
+                        </VBox>
+                    </children>
+                </VBox>
+
+                <VBox spacing="20.0" maxWidth="520.0" minWidth="520.0" prefWidth="520.0" HBox.hgrow="NEVER">
+                    <children>
+                        <VBox spacing="8.0" styleClass="panel-dark" VBox.vgrow="ALWAYS">
+                            <padding>
+                                <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                            </padding>
+                            <children>
+                                <HBox alignment="BASELINE_LEFT">
+                                    <children>
+                                        <Label styleClass="log-title" text="Live log" />
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Label styleClass="log-tail" text="TAIL" />
+                                    </children>
+                                </HBox>
+                                <ScrollPane fx:id="logScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="log-scroll" VBox.vgrow="ALWAYS">
+                                    <content>
+                                        <VBox fx:id="logBox" spacing="6.0" />
+                                    </content>
+                                </ScrollPane>
+                            </children>
+                        </VBox>
+                    </children>
+                </VBox>
+
+            </children>
+        </HBox>
+    </center>
+
+    <bottom>
+        <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="bottom-bar" BorderPane.alignment="CENTER">
+            <padding>
+                <Insets bottom="8.0" left="20.0" right="20.0" top="8.0" />
+            </padding>
+            <children>
+                <Circle fx:id="dbDot" radius="4.0" fill="#90EE90" />
+                <Label fx:id="dbStatusLabel" styleClass="footer-text" text="Database: Connected" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Label fx:id="portLabel" styleClass="footer-muted" text="PORT 8080 · TLS READY" />
+            </children>
+        </HBox>
+    </bottom>
+</BorderPane>
